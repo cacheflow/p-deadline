@@ -6,11 +6,9 @@ Tasks receive an `AbortSignal`, and heterogeneous tuple result types are preserv
 
 ## Usage
 
-The examples import the TypeScript source directly from this checkout.
-
 ```ts
 import { setTimeout as delay } from 'node:timers/promises';
-import { pDeadline } from './index.ts';
+import { pDeadline } from 'p-deadline';
 
 const results = await pDeadline(
   [
@@ -92,22 +90,21 @@ An already-aborted parent signal prevents task invocation. During execution, par
 - The wrapper settles on timeout or cancellation even if the task ignores its signal. **Underlying work only stops if it cooperates with cancellation.** Pass the signal to operations such as `fetch` or abortable timers, and clean up resources in your tasks.
 - Timers cannot interrupt synchronous code blocking the JavaScript event loop. This is not a hard execution deadline for CPU-bound work.
 - Each task has its own timer; there is no shared absolute deadline. Wrapper timers and abort listeners are cleaned up when their wrapper settles.
-- Timeout values are passed directly to `setTimeout` without validation. Use a positive finite value within the runtime's supported timer range.
+- Timeout values are clamped to `[0, 2_147_483_647]` ms (`MAX_TIMEOUT_MS`, Node.js's signed 32-bit `setTimeout` limit) so oversized values or `Infinity` do not trigger `TimeoutOverflowWarning` or overflow to `1ms`. Passing `NaN` rejects with a `RangeError`.
 - TypeScript accepts `'all'` and `'allSettled'`. At runtime, mode strings are normalized; anything that does not normalize to `'all'` falls back to settled-result behavior rather than throwing an invalid-mode error.
 
 ## Development
 
-Use a Node.js version that supports running these TypeScript files directly and provides `AbortSignal.any`. The current test suite was verified with Node.js v26.0.0.
+Requires Node.js >= 20.3.0 (for `AbortSignal.any`) at runtime; running tests directly from TypeScript source requires a Node.js version with native TypeScript stripping (verified on Node.js v26.0.0).
 
 ```sh
+npm install
+npm run typecheck
+npm run build
 npm test
 ```
 
-Tests use the built-in Node.js test runner and cover ordering, both result modes, timeouts, sibling cancellation, parent cancellation, synchronous throws, late rejections, and timer cleanup.
-
-### Packaging status
-
-This checkout currently runs from TypeScript source. There is no build script or declared development dependency set. `package.json` points `main` to `index.js`, which is not present, and `tsconfig.json` includes `src/**/*.ts` while the source files live at the repository root. Build and package configuration need to be aligned before publishing or using the package entry point.
+`npm run build` compiles TypeScript and `.d.ts` declarations into `dist/`, which is mapped via `package.json` `exports`, `main`, and `types`. Tests use the built-in Node.js test runner and cover ordering, both result modes, timeouts, sibling cancellation, parent cancellation, synchronous throws, late rejections, and timer cleanup.
 
 ## License
 

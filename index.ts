@@ -1,4 +1,7 @@
 import { toCamelCase } from './utils/toSentenceCase.ts';
+import { clampTimeoutMs, MAX_TIMEOUT_MS } from './utils/clampTimeout.ts';
+
+export { MAX_TIMEOUT_MS };
 
 export type AbortableTask<T> = (signal: AbortSignal) => Promise<T>;
 
@@ -76,15 +79,16 @@ export async function pDeadline<
   options: RunOptions & { mode?: "all" | "allSettled" },
 ): Promise<FulfilledTuple<T> | SettledTuple<T>> {
   const { timeoutMs, signal: parentSignal, mode = "allSettled" } = options;
+  const clampedTimeoutMs = clampTimeoutMs(timeoutMs);
   const normalizedMode = toCamelCase(mode ?? "allSettled");
 
   if (normalizedMode === "all") {
-    return (await allWithTimeout(tasks, timeoutMs, parentSignal)) as FulfilledTuple<T>;
+    return (await allWithTimeout(tasks, clampedTimeoutMs, parentSignal)) as FulfilledTuple<T>;
   }
 
   // the default is allSettled when we cannot match against all
 
-  return (await allSettledWithTimeout(tasks, timeoutMs, parentSignal)) as SettledTuple<T>;
+  return (await allSettledWithTimeout(tasks, clampedTimeoutMs, parentSignal)) as SettledTuple<T>;
 }
 
 const allWithTimeout = async <const T extends readonly AbortableTask<unknown>[]>(
