@@ -1,11 +1,25 @@
 {
   "name": "p-deadline",
-  "version": "1.0.1",
-  "description": "",
+  "version": "1.0.0",
+  "description": "Run promises/tasks concurrently with per-task timeouts, cooperative AbortSignal cancellation, and fail-fast or all-settled results.",
   "license": "ISC",
   "author": "",
   "type": "module",
   "main": "index.js",
+  "keywords": [
+    "promise",
+    "async",
+    "timeout",
+    "deadline",
+    "abort",
+    "abortcontroller",
+    "abortsignal",
+    "cancellation",
+    "concurrency",
+    "allsettled",
+    "fail-fast",
+    "typescript"
+  ],
   "scripts": {
     "test": "node --test index.test.ts"
   }
