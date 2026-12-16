@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { pDeadline } from "./index.ts";
+import { MAX_TIMEOUT_MS, pDeadline } from "./index.ts";
+import { clampTimeoutMs } from "./utils/clampTimeout.ts";
 import { toCamelCase } from "./utils/toSentenceCase.ts";
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
@@ -384,6 +385,70 @@ describe("pDeadline", () => {
         timeoutMs: 100,
       });
       assert.deepEqual(res, ["ok"]);
+    });
+
+    it("clamps timeoutMs to [0, MAX_TIMEOUT_MS] and rejects NaN with RangeError", () => {
+      assert.equal(MAX_TIMEOUT_MS, 2_147_483_647);
+      assert.equal(clampTimeoutMs(-Infinity), 0);
+      assert.equal(clampTimeoutMs(-50), 0);
+      assert.equal(clampTimeoutMs(0), 0);
+      assert.equal(clampTimeoutMs(250), 250);
+      assert.equal(clampTimeoutMs(MAX_TIMEOUT_MS), MAX_TIMEOUT_MS);
+      assert.equal(clampTimeoutMs(MAX_TIMEOUT_MS + 1), MAX_TIMEOUT_MS);
+      assert.equal(clampTimeoutMs(30 * 86_400_000), MAX_TIMEOUT_MS);
+      assert.equal(clampTimeoutMs(Infinity), MAX_TIMEOUT_MS);
+      assert.throws(() => clampTimeoutMs(Number.NaN), RangeError);
+    });
+
+    it("prevents Node setTimeout 32-bit overflow for huge timeouts and Infinity", async () => {
+      const warnings: Error[] = [];
+      const onWarning = (w: Error) => warnings.push(w);
+      process.on("warning", onWarning);
+
+      try {
+        // Without clamping, Infinity and 30 days overflow to 1ms in Node and fail a 25ms task
+        const [fromInfinity, fromThirtyDays] = await pDeadline(
+          [
+            async (signal) => {
+              await delay(25, signal);
+              return "survived-infinity";
+            },
+            async (signal) => {
+              await delay(25, signal);
+              return "survived-30d";
+            },
+          ],
+          { mode: "all", timeoutMs: Number.POSITIVE_INFINITY },
+        );
+
+        assert.equal(fromInfinity, "survived-infinity");
+        assert.equal(fromThirtyDays, "survived-30d");
+
+        const [res30d] = await pDeadline(
+          [
+            async (signal) => {
+              await delay(25, signal);
+              return "ok";
+            },
+          ],
+          { mode: "all", timeoutMs: 30 * 86_400_000 },
+        );
+        assert.equal(res30d, "ok");
+
+        const overflowWarnings = warnings.filter(
+          (w) => w.name === "TimeoutOverflowWarning",
+        );
+        assert.deepEqual(overflowWarnings, []);
+      } finally {
+        process.off("warning", onWarning);
+      }
+    });
+
+    it("rejects with RangeError when timeoutMs is NaN", async () => {
+      await assert.rejects(
+        () => pDeadline([async () => "nope"], { timeoutMs: Number.NaN }),
+        RangeError,
+      );
     });
   });
 });

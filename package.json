@@ -3,9 +3,32 @@
   "version": "1.0.0",
   "description": "Run promises/tasks concurrently with per-task timeouts, cooperative AbortSignal cancellation, and fail-fast or all-settled results.",
   "license": "ISC",
-  "author": "",
+  "author": "Lex Alexander",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cacheflow/p-deadline.git"
+  },
+  "homepage": "https://github.com/cacheflow/p-deadline#readme",
+  "bugs": {
+    "url": "https://github.com/cacheflow/p-deadline/issues"
+  },
   "type": "module",
-  "main": "index.js",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20.3.0"
+  },
   "keywords": [
     "promise",
     "async",
@@ -21,6 +44,13 @@
     "typescript"
   ],
   "scripts": {
-    "test": "node --test index.test.ts"
+    "build": "rm -rf dist && tsc",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test index.test.ts",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
   }
 }
